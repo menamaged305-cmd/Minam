@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>حضور مرحلة 2مسائي</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 15px;
+      background: #f9f9f9;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 5px;
+    }
+
+    /* زر تحميل Excel على اليمين من فوق */
+    .excel-export-btn {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      padding: 8px 12px;
+      font-size: 0.95em;
+      background: #2e7d32;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      z-index: 9999;
+    }
+    .excel-export-btn:hover {
+      background: #1b5e20;
+    }
+
+    .month-control {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .month-control select {
+      padding: 6px 10px;
+      font-size: 0.95em;
+    }
+    .month-title {
+      text-align: center;
+      font-size: 1.3em;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    .days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      margin-bottom: 15px;
+    }
+    .day {
+      background: #e0e0e0;
+      padding: 6px 10px;
+      border-radius: 4px;
+      font-size: 0.95em;
+      cursor: pointer;
+    }
+    .day.active {
+      background: #2e7d32;
+      color: #fff;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+    }
+    th, td {
+      border: 1px solid #ccc;
+      padding: 6px 8px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    th {
+      background: #f0f0f0;
+    }
+    .name-col {
+      width: 45%;
+      text-align: right;
+      font-weight: bold;
+    }
+    .check-box {
+      width: 26px;
+      height: 26px;
+      cursor: pointer;
+    }
+    .absent-list-section {
+      margin-top: 20px;
+      background: #fff5f5;
+      border: 1px solid #ffd0d0;
+      padding: 10px;
+    }
+    .absent-list-section h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.1em;
+      color: #c00;
+      text-align: center;
+    }
+    .absent-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+    }
+    .absent-item {
+      background: #ffe0e0;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+
+    /* جدول اليوم المختار */
+    .day-detail-section {
+      margin-top: 20px;
+      background: #f0f8f0;
+      border: 1px solid #c0e0c0;
+      padding: 10px;
+    }
+    .day-detail-section h2 {
+      margin: 0 0 8px 0;
+      font-size: 1.1em;
+      color: #2e7d32;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- زر تحميل Excel على اليمين من فوق -->
+  <button class="excel-export-btn" onclick="exportToExcel()">تحميل Excel</button>
+
+  <h1>حضور مرحلة 2مسائي</h1>
+
+  <div class="month-control">
+    <label for="monthSelect">اختر الشهر:</label>
+    <select id="monthSelect">
+      <option value="شهر 6">شهر 6</option>
+      <option value="شهر 7">شهر 7</option>
+      <option value="شهر 8">شهر 8</option>
+    </select>
+  </div>
+
+  <div class="month-title" id="monthTitle">شهر 6</div>
+
+  <div class="days" id="daysContainer">
+    <!-- الأيام ستظهر هنا حسب الشهر -->
+  </div>
+
+  <!-- جدول الشهر: كل اسم قدامه حضور/غياب (إجمالي الشهر) -->
+  <table>
+    <thead>
+      <tr>
+        <th class="name-col">اسم الطفل</th>
+        <th>حضور (شهر)</th>
+        <th>غياب (شهر)</th>
+      </tr>
+    </thead>
+    <tbody id="studentsBody">
+      <!-- الأطفال ستظهر هنا -->
+    </tbody>
+  </table>
+
+  <!-- جدول اليوم المختار -->
+  <div class="day-detail-section" id="dayDetailSection" style="display: none;">
+    <h2 id="dayDetailTitle">تفاصيل اليوم</h2>
+    <table id="dayDetailTable">
+      <thead>
+        <tr>
+          <th class="name-col">اسم الطفل</th>
+          <th>حاضر</th>
+          <th>غائب</th>
+        </tr>
+      </thead>
+      <tbody id="dayDetailBody">
+        <!-- الأسماء ستظهر هنا -->
+      </tbody>
+    </table>
+  </div>
+
+  <div class="absent-list-section">
+    <h2>أكثر الناس غابت (حسب الشهر المختار)</h2>
+    <div id="absentList" class="absent-list">
+      <!-- أسماء الغائبين ستظهر هنا -->
+    </div>
+  </div>
+
+  <!-- مكتسة SheetJS لتوليد Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <script>
+    // قائمة الأسماء بالترتيب الذي حددته
+    const students = [
+      "ابلانيوس بيشوي",
+      "إفرايم ملاك",
+      "أيريني ناجي",
+      "توماس ميلاد",
+      "جونير جاد",
+      "جاكو مايكل",
+      "جانوئيل ثروت",
+      "مارتن مجدي",
+      "مريم إيهاب",
+      "مريم مجدي",
+      "مريم وجدي",
+      "يوليرس رامز",
+      "ابانوب بيتر",
+      "مارون ديفيد",
+      "فيلوباتير ايمن",
+      "فيرونيكا فرج",
+      "كاراس انسي",
+      "كاراس سامح",
+      "كارن مينا",
+      "كرمينا ميخائيل",
+      "مريم ايمن",
+      "ميرولا ماجد",
+      "مينا سامح",
+      "ناجي نوار",
+      "ماروسكا اسامة"
+    ];
+
+    // الأيام لكل شهر كما حددتها
+    const daysByMonth = {
+      "شهر 6": [20, 21, 24, 27, 28],
+      "شهر 7": [1, 4, 5, 8, 11, 12, 15, 18, 19, 22, 25, 26, 29],
+      "شهر 8": [1, 2, 5, 8, 9, 12, 15, 16, 19, 22]
+    };
+
+    const monthSelect = document.getElementById("monthSelect");
+    const monthTitle = document.getElementById("monthTitle");
+    const daysContainer = document.getElementById("daysContainer");
+    const studentsBody = document.getElementById("studentsBody");
+    const absentListDiv = document.getElementById("absentList");
+    const dayDetailSection = document.getElementById("dayDetailSection");
+    const dayDetailTitle = document.getElementById("dayDetailTitle");
+    const dayDetailBody = document.getElementById("dayDetailBody");
+
+    let currentMonth = monthSelect.value;
+    let selectedDay = null;
+
+    // attendanceState:
+    // {
+    //   "شهر 6": {
+    //     byName: { "اسم": "present" | "absent" | null },
+    //     days:   { "20": { "اسم": "present" | "absent" | null }, "21": ... }
+    //   },
+    //   ...
+    // }
+    const attendanceState = {
+      "شهر 6": { byName: {}, days: {} },
+      "شهر 7": { byName: {}, days: {} },
+      "شهر 8": { byName: {}, days: {} }
+    };
+
+    // summaryState: حالة عامة للشهر (حضور/غياب) لكل اسم
+    const summaryState = {
+      "شهر 6": {},
+      "شهر 7": {},
+      "شهر 8": {}
+    };
+
+    function init() {
+      monthTitle.textContent = currentMonth;
+      renderDays();
+      renderStudents();
+      renderAbsentList();
+      selectedDay = null;
+      dayDetailSection.style.display = "none";
+      dayDetailTitle.textContent = "اختر يوم من فوق لتسجيل الحضور/الغياب الخاص به";
+    }
+
+    monthSelect.addEventListener("change", () => {
+      currentMonth = monthSelect.value;
+      monthTitle.textContent = currentMonth;
+      selectedDay = null;
+      renderDays();
+      renderStudents();
+      renderAbsentList();
+      dayDetailSection.style.display = "none";
+      dayDetailTitle.textContent = "اختر يوم من فوق لتسجيل الحضور/الغياب الخاص به";
+    });
+
+    function renderDays() {
+      daysContainer.innerHTML = "";
+      const days = daysByMonth[currentMonth] || [];
+      for (const d of days) {
+        const div = document.createElement("div");
+        div.className = "day" + (selectedDay === d ? " active" : "");
+        div.textContent = d;
+        div.addEventListener("click", () => {
+          selectedDay = d;
+          renderDays();
+          renderDayDetail();
+        });
+        daysContainer.appendChild(div);
+      }
+    }
+
+    function renderStudents() {
+      studentsBody.innerHTML = "";
+      for (const name of students) {
+        const tr = document.createElement("tr");
+
+        const tdName = document.createElement("td");
+        tdName.className = "name-col";
+        tdName.textContent = name;
+
+        // عمود حضور (شهر)
+        const tdPresent = document.createElement("td");
+        const presentInput = document.createElement("input");
+        presentInput.type = "checkbox";
+        presentInput.className = "check-box";
+        presentInput.name = "present_" + currentMonth + "_" + name;
+
+        const state = summaryState[currentMonth][name];
+        if (state === "present") {
+          presentInput.checked = true;
+        }
+
+        presentInput.addEventListener("change", () => {
+          if (presentInput.checked) {
+            const absentInput = tr.querySelector('input[name="absent_' + currentMonth + '_' + name + '"]');
+            if (absentInput) absentInput.checked = false;
+            summaryState[currentMonth][name] = "present";
+          } else {
+            summaryState[currentMonth][name] = null;
+          }
+          renderAbsentList();
+        });
+
+        tdPresent.appendChild(presentInput);
+
+        // عمود غياب (شهر)
+        const tdAbsent = document.createElement("td");
+        const absentInput = document.createElement("input");
+        absentInput.type = "checkbox";
+        absentInput.className = "check-box";
+        absentInput.name = "absent_" + currentMonth + "_" + name;
+
+        if (summaryState[currentMonth][name] === "absent") {
+          absentInput.checked = true;
+        }
+
+        absentInput.addEventListener("change", () => {
+          if (absentInput.checked) {
+            const presentInput2 = tr.querySelector('input[name="present_' + currentMonth + '_' + name + '"]');
+            if (presentInput2) presentInput2.checked = false;
+            summaryState[currentMonth][name] = "absent";
+          } else {
+            summaryState[currentMonth][name] = null;
+          }
+          renderAbsentList();
+        });
+
+        tdAbsent.appendChild(absentInput);
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdPresent);
+        tr.appendChild(tdAbsent);
+
+        studentsBody.appendChild(tr);
+      }
+    }
+
+    function renderDayDetail() {
+      dayDetailBody.innerHTML = "";
+
+      if (!selectedDay) {
+        dayDetailSection.style.display = "none";
+        dayDetailTitle.textContent = "اختر يوم من فوق لتسجيل الحضور/الغياب الخاص به";
+        return;
+      }
+
+      dayDetailSection.style.display = "block";
+      dayDetailTitle.textContent = "تفاصيل اليوم: " + selectedDay + " (" + currentMonth + ")";
+
+      // تجهيز حالة اليوم إذا لم تكن موجودة
+      if (!attendanceState[currentMonth].days[selectedDay]) {
+        attendanceState[currentMonth].days[selectedDay] = {};
+      }
+
+      const dayMap = attendanceState[currentMonth].days[selectedDay];
+
+      for (const name of students) {
+        const tr = document.createElement("tr");
+
+        const tdName = document.createElement("td");
+        tdName.className = "name-col";
+        tdName.textContent = name;
+
+        // عمود حاضر
+        const tdPresent = document.createElement("td");
+        const presentInput = document.createElement("input");
+        presentInput.type = "checkbox";
+        presentInput.className = "check-box";
+        const presentName = "present_day_" + currentMonth + "_" + selectedDay + "_" + name;
+        presentInput.name = presentName;
+
+        const state = dayMap[name];
+        if (state === "present") {
+          presentInput.checked = true;
+        }
+
+        presentInput.addEventListener("change", function() {
+          if (presentInput.checked) {
+            const absentInput = tr.querySelector('input[name="absent_day_' + currentMonth + '_' + selectedDay + '_' + name + '"]');
+            if (absentInput) absentInput.checked = false;
+            dayMap[name] = "present";
+          } else {
+            if (dayMap[name] !== "absent") {
+              dayMap[name] = null;
+            }
+          }
+        });
+
+        tdPresent.appendChild(presentInput);
+
+        // عمود غائب
+        const tdAbsent = document.createElement("td");
+        const absentInput = document.createElement("input");
+        absentInput.type = "checkbox";
+        absentInput.className = "check-box";
+        const absentName = "absent_day_" + currentMonth + "_" + selectedDay + "_" + name;
+        absentInput.name = absentName;
+
+        if (state === "absent") {
+          absentInput.checked = true;
+        }
+
+        absentInput.addEventListener("change", function() {
+          if (absentInput.checked) {
+            const presentInput2 = tr.querySelector('input[name="present_day_' + currentMonth + '_' + selectedDay + '_' + name + '"]');
+            if (presentInput2) presentInput2.checked = false;
+            dayMap[name] = "absent";
+          } else {
+            if (dayMap[name] !== "present") {
+              dayMap[name] = null;
+            }
+          }
+        });
+
+        tdAbsent.appendChild(absentInput);
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdPresent);
+        tr.appendChild(tdAbsent);
+
+        dayDetailBody.appendChild(tr);
+      }
+    }
+
+    function renderAbsentList() {
+      absentListDiv.innerHTML = "";
+      const stateObj = summaryState[currentMonth];
+      const absentNames = [];
+
+      for (const name of students) {
+        if (stateObj[name] === "absent") {
+          absentNames.push(name);
+        }
+      }
+
+      for (const name of absentNames) {
+        const span = document.createElement("span");
+        span.className = "absent-item";
+        span.textContent = name;
+        absentListDiv.appendChild(span);
+      }
+
+      if (absentNames.length === 0) {
+        const comment = document.createElement("div");
+        comment.style.textAlign = "center";
+        comment.style.color = "#777";
+        comment.textContent = "لا يوجد غائبين في هذا الشهر (حتى الآن) على مستوى الشهر.";
+        absentListDiv.appendChild(comment);
+      }
+    }
+
+    // دالة تحميل Excel
+    function exportToExcel() {
+      const rows = [];
+      rows.push(["الشهر", "اليوم", "اسم الطفل", "الحالة"]);
+
+      const months = ["شهر 6", "شهر 7", "شهر 8"];
+      for (const month of months) {
+        const monthData = attendanceState[month];
+        const daysObj = monthData.days;
+
+        // لكل يوم
+        for (const day in daysObj) {
+          const dayMap = daysObj[day];
+          for (const name of students) {
+            const state = dayMap[name];
+            let status = "—";
+            if (state === "present") status = "حاضر";
+            else if (state === "absent") status = "غائب";
+
+            rows.push([month, day, name, status]);
+          }
+        }
+      }
+
+      const worksheet = XLSX.utils.aoa_to_sheet(rows);
+      const workbook = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(workbook, worksheet, "attendance_by_day");
+
+      XLSX.writeFile(workbook, "attendance_phase2_evening_by_day.xlsx");
+    }
+
+    init();
+  </script>
+</body>
+</html>
